@@ -961,8 +961,8 @@ void GazeboMavlinkInterface::targetReleativeCallback(TargetRelativePtr& targetRe
   sensor_msg.z = targetRelative_message->pos_z();
 
   sensor_msg.type = LANDING_TARGET_TYPE_VISION_FIDUCIAL;
-  // Body FRD observation, rotated to NED by q_sensor (the frame field is ignored when q_sensor is set)
-  sensor_msg.frame = MAV_FRAME_BODY_FRD;
+  // The ArUco plugin supplies the rotation from body FRD to NED in q_sensor.
+  sensor_msg.frame = 0;
 
   sensor_msg.q_sensor[0] = targetRelative_message->attitude_q_w();
   sensor_msg.q_sensor[1] = targetRelative_message->attitude_q_x();
@@ -972,6 +972,11 @@ void GazeboMavlinkInterface::targetReleativeCallback(TargetRelativePtr& targetRe
   sensor_msg.position_std[0] = targetRelative_message->std_x();
   sensor_msg.position_std[1] = targetRelative_message->std_y();
   sensor_msg.position_std[2] = targetRelative_message->std_z();
+
+  for (int i = 0; i < 3; ++i) {
+    sensor_msg.vel[i] = NAN;
+    sensor_msg.vel_std[i] = NAN;
+  }
 
   sensor_msg.q_target[0] = targetRelative_message->orientation_q_w();
   sensor_msg.q_target[1] = targetRelative_message->orientation_q_x();
@@ -990,6 +995,7 @@ void GazeboMavlinkInterface::TargetGpsCallback(GpsPtr& gps_msg) {
   mavlink_target_absolute_t gps_data{};
 
   gps_data.time_usec = gps_msg->time_usec();
+  gps_data.frame = MAV_FRAME_GLOBAL;
   gps_data.lat = gps_msg->latitude_deg() * 1e7;
   gps_data.lon = gps_msg->longitude_deg() * 1e7;
   gps_data.alt = gps_msg->altitude();
@@ -1003,9 +1009,11 @@ void GazeboMavlinkInterface::TargetGpsCallback(GpsPtr& gps_msg) {
   gps_data.vel_std[1] = 0.2;
   gps_data.vel_std[2] = 0.5;
 
-  // Cast the flags so the SensorSource operator| template does not capture the enum operands
-  gps_data.sensor_capabilities = static_cast<uint8_t>(TARGET_ABSOLUTE_SENSOR_CAPABILITY_POSITION)
-                                 | static_cast<uint8_t>(TARGET_ABSOLUTE_SENSOR_CAPABILITY_VELOCITY);
+  for (int i = 0; i < 3; ++i) {
+    gps_data.acc[i] = NAN;
+    gps_data.acc_std[i] = NAN;
+    gps_data.rates[i] = NAN;
+  }
 
   mavlink_message_t msg;
   mavlink_msg_target_absolute_encode_chan(1, 200, MAVLINK_COMM_0, &msg, &gps_data);
